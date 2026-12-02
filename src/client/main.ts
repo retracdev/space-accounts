@@ -9,6 +9,11 @@ import {
   GUIDED_SETUP_PATH,
   guidedSetup,
 } from "../shared/guided-setup";
+import {
+  ANSWER_MAX_LENGTH,
+  SECURITY_QUESTIONS,
+  SECURITY_QUESTIONS_PATH,
+} from "../shared/security-questions";
 import "./background";
 import "./style.css";
 
@@ -24,6 +29,8 @@ const unlinkGooglePath = "/unlink-google-required-setpw";
 const setPasswordPath = "/set-password-required";
 const duplicateGooglePath = "/duplicate-google-error";
 const requiredPaths = [requiredUsernamePath, unlinkGooglePath, setPasswordPath, duplicateGooglePath];
+// Signing in on one of these pages returns to it.
+const signInPaths = [...requiredPaths, SECURITY_QUESTIONS_PATH];
 type AccountAction = {
   actionRequired?: boolean;
   actionRequiredReason?: string | null;
@@ -177,7 +184,7 @@ function authLayout(signup: boolean) {
     setTimeout(() => navigate("/"), motion.matches ? 0 : 280);
   });
   const destination =
-    requiredPaths.includes(location.pathname)
+    signInPaths.includes(location.pathname)
       ? location.pathname
       : "/settings";
   authSteps(document.querySelector<HTMLElement>("#auth-step")!, signup, {
@@ -424,7 +431,7 @@ async function render() {
   currentUser = session.data?.user;
   const path = location.pathname;
   const form = path === "/sign-in" || path === "/sign-up";
-  const required = requiredPaths.includes(path);
+  const required = signInPaths.includes(path);
   const guided = path === GUIDED_SETUP_PATH;
   document.body.classList.toggle("guided-mode", guided);
   if (currentUser || form || required || guided) await hideModeCards();
@@ -437,6 +444,7 @@ async function render() {
     else if (path === setPasswordPath) renderUnlinkGoogle(currentUser, false);
     else if (path === duplicateGooglePath) renderDuplicateGoogle(currentUser);
     else if (!currentUser.username) renderUsername();
+    else if (path === SECURITY_QUESTIONS_PATH) await renderSecurityQuestions();
     else renderSettings(currentUser);
   } else if (required) {
     authLayout(false);
@@ -602,8 +610,119 @@ function bindSignout() {
     }
   });
 }
+async function accountRequest<T>(path: string, body?: object): Promise<T> {
+  const response = await fetch(`/api/auth${path}`, body && {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const result = (await response.json().catch(() => ({}))) as T & {
+    message?: string;
+  };
+  if (!response.ok)
+    throw new Error(response.status === 429
+      ? "Too many attempts. Please wait a few minutes."
+      : result.message || "Please try again.");
+  return result;
+}
+async function renderSecurityQuestions() {
+  document.title = "Security questions · retrac.space";
+  root.innerHTML = `<div class="security-questions"><section class="panel"><p class="eyebrow">Account security</p><h1>Security questions</h1><p class="subtle">Optional. Pick questions and give answers you'll remember but others can't guess. Answers aren't case-sensitive and can't be viewed after saving.</p><div id="question-list"><p class="help">Loading your questions…</p></div><p class="fine"><a href="/settings" data-nav>Back to account settings</a></p></section>${notice}<section class="panel" id="question-editor" hidden></section></div>`;
+  const list = root.querySelector<HTMLElement>("#question-list")!;
+  const editor = root.querySelector<HTMLElement>("#question-editor")!;
+  let credential = false;
+  let saved: string[] = [];
+
+  const load = async () => {
+    const { questions } = await accountRequest<{
+      questions: { question: string; updatedAt: number }[];
+    }>("/security-questions");
+    saved = questions.map((q) => q.question);
+    if (!list.isConnected) return;
+    list.innerHTML = questions.length
+      ? `<ul class="question-list">${SECURITY_QUESTIONS.filter((q) => saved.includes(q.id)).map((q) => `<li><span class="question-text">${escape(q.text)}<small class="help">Saved ${new Date(questions.find((s) => s.question === q.id)!.updatedAt).toLocaleDateString()}</small></span><span class="question-actions"><button type="button" class="text-button" data-change="${q.id}" aria-label="Change answer: ${escape(q.text)}">Change</button><button type="button" class="text-button" data-remove="${q.id}" aria-label="Remove: ${escape(q.text)}">Remove</button></span></li>`).join("")}</ul>`
+      : '<p class="help">You have not added any security questions.</p>';
+    edit("add");
+  };
+
+  const edit = (mode: "add" | "change" | "remove", id = "") => {
+    const available = SECURITY_QUESTIONS.filter((q) => !saved.includes(q.id));
+    editor.hidden = mode === "add" && !available.length;
+    if (editor.hidden) {
+      editor.innerHTML = "";
+      return;
+    }
+    const labels = {
+      add: ["Add a question", "Save question"],
+      change: ["Change your answer", "Save answer"],
+      remove: ["Remove this question?", "Remove question"],
+    }[mode];
+    const question = SECURITY_QUESTIONS.find((q) => q.id === id);
+    editor.innerHTML = `<h2 tabindex="-1">${labels[0]}</h2>${question ? `<p class="subtle">${escape(question.text)}</p>` : ""}<form id="question-form">${question ? "" : `<div class="field"><label for="question">Question</label><select id="question" name="question" required><option value="">Choose a question</option>${available.map((q) => `<option value="${q.id}">${escape(q.text)}</option>`).join("")}</select></div>`}${mode === "remove" ? "" : field("answer", "Answer", "text", "", "off")}${credential ? field("password", "Current password", "password", "", "current-password") : ""}<div class="actions"><button type="submit" class="wide">${labels[1]}</button>${question ? '<button type="button" class="secondary wide" id="question-cancel">Cancel</button>' : ""}</div></form>${credential ? "" : '<p class="fine">If you signed in more than 10 minutes ago, sign in again with Google first. <button type="button" class="text-button" id="sign-in-again">Sign in again</button></p>'}`;
+    const answer = editor.querySelector<HTMLInputElement>("#answer");
+    if (answer) answer.maxLength = ANSWER_MAX_LENGTH;
+    editor.querySelector("#question-cancel")?.addEventListener("click", () => {
+      message("");
+      edit("add");
+      root.querySelector<HTMLElement>("h1")?.focus();
+    });
+    editor
+      .querySelector("#sign-in-again")
+      ?.addEventListener("click", async () => {
+        try {
+          check(await auth.signOut());
+          await render();
+        } catch {
+          message("Unable to sign out. Please try again.", true);
+        }
+      });
+    bindForm("question-form", async (data) => {
+      await accountRequest(
+        `/security-questions/${mode === "remove" ? "remove" : "save"}`,
+        {
+          question: id || String(data.get("question")),
+          ...(mode === "remove" ? {} : { answer: String(data.get("answer")) }),
+          ...(credential ? { password: String(data.get("password")) } : {}),
+        },
+      );
+      await load();
+      message(
+        {
+          add: "Security question added.",
+          change: "Answer updated.",
+          remove: "Security question removed.",
+        }[mode],
+      );
+      root.querySelector<HTMLElement>("h1")?.focus();
+    });
+    if (question)
+      editor
+        .querySelector<HTMLElement>(mode === "remove" ? "h2" : "#answer")
+        ?.focus();
+  };
+
+  list.addEventListener("click", (event) => {
+    const { change, remove } =
+      (event.target as HTMLElement).closest<HTMLElement>("button")?.dataset ??
+      {};
+    if (!change && !remove) return;
+    message("");
+    edit(change ? "change" : "remove", change ?? remove);
+  });
+
+  try {
+    const accounts = await auth.listAccounts();
+    check(accounts);
+    credential = !!accounts.data?.some((a) => a.providerId === "credential");
+    await load();
+  } catch {
+    if (list.isConnected)
+      list.innerHTML =
+        '<p class="help">Could not load your security questions. Refresh to try again.</p>';
+  }
+}
 function renderSettings(user: User) {
-  root.innerHTML = `<div class="settings"><section class="panel profile"><div class="avatar" aria-hidden="true">${escape(user.username!.charAt(0).toUpperCase())}</div><div class="profile-text"><p class="eyebrow">Your account</p><h1>Hey, ${escape(user.username!)}.</h1><p class="subtle">${escape(user.email)}</p></div><button class="secondary" id="signout">Sign out</button></section>${notice}<div class="dashboard"><section class="panel"><p class="card-label">Profile</p><h2>Username</h2><p class="subtle">How you are known across retrac.space.</p><form id="username-form">${field("username", "Username", "text", user.username!, "username", USERNAME_HELP)}<button type="submit">Save username</button></form></section><section class="panel"><p class="card-label">Sign-in</p><h2>Email</h2><p class="subtle">${escape(user.email)}</p><div id="email-area"><p class="help">Loading sign-in methods...</p></div></section><section class="panel"><p class="card-label">Security</p><h2>Password</h2><p class="subtle">Keep it safe. There is no password recovery.</p><div id="password-area"></div></section><section class="panel danger"><p class="card-label">Danger zone</p><h2>Delete account</h2><p class="subtle">Permanently remove your account and its sign-in data.</p><details><summary>Delete my account</summary><p>This cannot be undone. You will lose access to this identity across retrac.space.</p><div id="delete-area"></div></details></section></div></div>`;
+  root.innerHTML = `<div class="settings"><section class="panel profile"><div class="avatar" aria-hidden="true">${escape(user.username!.charAt(0).toUpperCase())}</div><div class="profile-text"><p class="eyebrow">Your account</p><h1>Hey, ${escape(user.username!)}.</h1><p class="subtle">${escape(user.email)}</p></div><button class="secondary" id="signout">Sign out</button></section>${notice}<div class="dashboard"><section class="panel"><p class="card-label">Profile</p><h2>Username</h2><p class="subtle">How you are known across retrac.space.</p><form id="username-form">${field("username", "Username", "text", user.username!, "username", USERNAME_HELP)}<button type="submit">Save username</button></form></section><section class="panel"><p class="card-label">Sign-in</p><h2>Email</h2><p class="subtle">${escape(user.email)}</p><div id="email-area"><p class="help">Loading sign-in methods...</p></div></section><section class="panel"><p class="card-label">Security</p><h2>Password</h2><p class="subtle">Keep it safe. There is no password recovery.</p><div id="password-area"></div></section><section class="panel"><p class="card-label">Security</p><h2>Security questions</h2><p class="subtle">Optional. Choose questions only you can answer.</p><a class="button secondary" href="${SECURITY_QUESTIONS_PATH}" target="_blank" rel="noopener">Add or manage questions</a></section><section class="panel danger"><p class="card-label">Danger zone</p><h2>Delete account</h2><p class="subtle">Permanently remove your account and its sign-in data.</p><details><summary>Delete my account</summary><p>This cannot be undone. You will lose access to this identity across retrac.space.</p><div id="delete-area"></div></details></section></div></div>`;
   const reason = (user as User & AccountAction).actionRequiredReason;
   const actionPaths: Record<string, string> = {
     inappropriate_username: requiredUsernamePath,

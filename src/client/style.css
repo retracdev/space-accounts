@@ -242,7 +242,8 @@ label {
   font-size: 14px;
   font-weight: 500;
 }
-input {
+input,
+select {
   display: block;
   width: 100%;
   min-height: 46px;
@@ -252,10 +253,12 @@ input {
   background: #fff;
   color: var(--fg);
 }
-input:hover {
+input:hover,
+select:hover {
   border-color: rgba(20, 18, 24, 0.4);
 }
-input:focus {
+input:focus,
+select:focus {
   border-color: var(--fg);
   outline: 2px solid var(--fg);
   outline-offset: 1px;
@@ -482,6 +485,44 @@ button:disabled {
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted);
+}
+.dashboard .danger {
+  grid-column: 1 / -1;
+}
+.security-questions {
+  display: grid;
+  gap: 24px;
+  max-width: 640px;
+  margin: auto;
+}
+.security-questions > .panel,
+.security-questions .field {
+  min-width: 0;
+}
+.security-questions .notice {
+  margin: 0;
+}
+.question-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.question-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.question-list .question-text {
+  flex: 1 1 240px;
+  font-size: 15px;
+}
+.question-actions {
+  display: flex;
+  gap: 12px;
 }
 .settings .panel h2 {
   font-size: 19px;

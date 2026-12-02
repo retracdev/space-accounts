@@ -420,6 +420,93 @@ describe("Worker authentication with real D1", () => {
         .status,
     ).not.toBe(200);
   });
+  it("manages optional security questions without exposing answers", async () => {
+    const current = password + " new";
+    const list = async () =>
+      (await request("/security-questions", undefined, { cookie })).json();
+    const save = (body: object, options: object = { cookie }) =>
+      request("/security-questions/save", body, options);
+    const valid = {
+      question: "first_pet",
+      answer: "  Mr   FLUFFY ",
+      password: current,
+    };
+    expect((await request("/security-questions")).status).toBe(401);
+    expect((await save(valid, {})).status).toBe(401);
+    expect(
+      (await save(valid, { cookie, origin: "https://evil.example" })).status,
+    ).toBe(403);
+    for (const change of [
+      { question: "unknown" },
+      { answer: "   " },
+      { answer: "x".repeat(101) },
+      { password: "wrong password" },
+      { password: undefined },
+    ])
+      expect((await save({ ...valid, ...change })).status).toBe(400);
+    expect(await list()).toEqual({ questions: [] });
+
+    const db = await mf.getD1Database("DB");
+    const stored = async () =>
+      (await db
+        .prepare("SELECT answer_hash FROM security_question")
+        .first<string>("answer_hash"))!;
+    expect((await save(valid)).status).toBe(200);
+    const first = await stored();
+    expect(first.toLowerCase()).not.toContain("fluffy");
+    const { verifyPassword } = await import("better-auth/crypto");
+    expect(
+      await verifyPassword({ hash: first, password: "mr fluffy" }),
+    ).toBe(true);
+    expect((await save({ ...valid, answer: "Rex" })).status).toBe(200);
+    expect(await stored()).not.toBe(first);
+    expect(await list()).toEqual({
+      questions: [{ question: "first_pet", updatedAt: expect.any(Number) }],
+    });
+
+    const remove = (body: object) =>
+      request("/security-questions/remove", body, { cookie });
+    expect((await remove({ question: "first_pet" })).status).toBe(400);
+    expect(
+      (await remove({ question: "first_pet", password: current })).status,
+    ).toBe(200);
+    expect(await list()).toEqual({ questions: [] });
+
+    // An account that can be entered without proof of ownership is refused.
+    const user = "WHERE username = 'new_player'";
+    await db
+      .prepare(
+        `UPDATE user SET action_required_reason = 'auth_set_password' ${user}`,
+      )
+      .run();
+    expect((await save(valid)).status).toBe(403);
+    await db
+      .prepare(`UPDATE user SET action_required_reason = NULL ${user}`)
+      .run();
+
+    // Without a password, the session must be recent.
+    const account = "WHERE provider_id = 'credential' AND user_id = (SELECT id FROM user WHERE username = 'new_player')";
+    const hash = await db
+      .prepare(`SELECT password FROM account ${account}`)
+      .first<string>("password");
+    await db.prepare(`UPDATE account SET password = NULL ${account}`).run();
+    const session = "WHERE user_id = (SELECT id FROM user WHERE username = 'new_player')";
+    await db
+      .prepare(`UPDATE session SET created_at = ? ${session}`)
+      .bind(Date.now() - 11 * 60 * 1000)
+      .run();
+    expect((await save(valid)).status).toBe(403);
+    await db
+      .prepare(`UPDATE session SET created_at = ? ${session}`)
+      .bind(Date.now())
+      .run();
+    // Left in place so account deletion below also proves the cascade.
+    expect((await save(valid)).status).toBe(200);
+    await db
+      .prepare(`UPDATE account SET password = ? ${account}`)
+      .bind(hash)
+      .run();
+  });
   it("requires a password for credential account deletion, even with a fresh session", async () => {
     expect((await request("/delete-user", {}, { cookie })).status).toBe(400);
   });
@@ -465,6 +552,9 @@ describe("Worker authentication with real D1", () => {
       await db
         .prepare("SELECT id FROM account WHERE provider_id='credential'")
         .first(),
+    ).toBeNull();
+    expect(
+      await db.prepare("SELECT question FROM security_question").first(),
     ).toBeNull();
   });
 });

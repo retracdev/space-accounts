@@ -1,5 +1,6 @@
-// Sign in / create account cards, matching the retrac.space project cards:
-// a pixelated, slowed-down video loop that sharpens in a ripple on hover.
+// Sign in / create account tiles, matching the retrac.space project grid: a
+// bordered frame with the name underneath. Inside the frame, a pixelated,
+// slowed-down video loop sharpens in a ripple on hover.
 import { motion } from "./motion";
 import { titleReady } from "./title";
 
@@ -9,21 +10,25 @@ const LEVELS = [10, 6, 4, 2, 1]; // pixel sizes of each ripple ring, outer -> in
 const RIPPLE_TIME = 0.9; // seconds for the ripple to cover the whole card
 const BAND = 0.16; // ring thickness (fraction of card diagonal)
 
-const options: { name: string; href: string; video: string }[] = [
-  {
-    name: "Sign In",
-    href: "/sign-in",
-    video: "/videos/login-loop.mp4",
-  },
-  {
-    name: "Create Account",
-    href: "/sign-up",
-    video: "/videos/signup-loop.mp4",
-  },
-];
+const options: { name: string; href: string; video: string; accent: string }[] =
+  [
+    {
+      name: "Sign In",
+      href: "/sign-in",
+      video: "/videos/login-loop.mp4",
+      accent: "#4b93ea",
+    },
+    {
+      name: "Create Account",
+      href: "/sign-up",
+      video: "/videos/signup-loop.mp4",
+      accent: "#8b6fe0",
+    },
+  ];
 
 interface Card {
   el: HTMLAnchorElement;
+  frame: HTMLElement;
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
   video: HTMLVideoElement;
@@ -40,18 +45,21 @@ interface Card {
 }
 
 const container = document.querySelector<HTMLElement>("#mode-cards")!;
-const cards: Card[] = options.map(({ name, href, video: src }) => {
+const cards: Card[] = options.map(({ name, href, video: src, accent }) => {
   const el = document.createElement("a");
   el.className = "card";
   el.href = href;
   el.dataset.nav = "";
-  el.innerHTML = `<canvas aria-hidden="true"></canvas><video hidden src="${src}" loop muted playsinline preload="auto" aria-hidden="true"></video><div class="info"><span class="card-title">${name}</span></div>`;
+  el.style.setProperty("--accent", accent);
+  el.innerHTML = `<span class="frame"><canvas aria-hidden="true"></canvas></span><video hidden src="${src}" loop muted playsinline preload="auto" aria-hidden="true"></video><span class="name">${name}</span>`;
   container.appendChild(el);
+  const frame = el.querySelector<HTMLElement>(".frame")!;
   const canvas = el.querySelector("canvas")!;
   const video = el.querySelector("video")!;
   video.playbackRate = IDLE_SPEED;
   const card: Card = {
     el,
+    frame,
     canvas,
     ctx: canvas.getContext("2d")!,
     video,
@@ -64,7 +72,7 @@ const cards: Card[] = options.map(({ name, href, video: src }) => {
     layers: new Map(),
   };
   const setOrigin = (event: MouseEvent) => {
-    const rect = el.getBoundingClientRect();
+    const rect = frame.getBoundingClientRect();
     card.ox = (event.clientX - rect.left) / rect.width;
     card.oy = (event.clientY - rect.top) / rect.height;
   };
@@ -92,7 +100,7 @@ function playVideo(video: HTMLVideoElement) {
 function resize() {
   const dpr = Math.min(devicePixelRatio || 1, 2);
   for (const card of cards) {
-    const rect = card.el.getBoundingClientRect();
+    const rect = card.frame.getBoundingClientRect();
     card.canvas.width = Math.max(1, Math.round(rect.width * dpr));
     card.canvas.height = Math.max(1, Math.round(rect.height * dpr));
     card.dpr = dpr;

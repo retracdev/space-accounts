@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#07060d" />
+    <meta name="theme-color" content="#ffffff" />
     <meta name="description" content="Your account for retrac.space." />
     <title>Account · retrac.space</title>
     <link rel="icon" href="/favicon.ico" sizes="any" />
@@ -12,26 +12,22 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@700&display=swap"
       rel="stylesheet"
     />
   </head>
   <body>
     <a class="skip" href="#content">Skip to content</a>
-    <canvas id="bgcanvas" aria-hidden="true"></canvas>
-    <div class="background-veil" aria-hidden="true"></div>
+    <!-- The retrac.space shader, washed out and faded into the white page below. -->
+    <div class="backdrop" aria-hidden="true">
+      <canvas id="bgcanvas"></canvas>
+      <div class="backdrop-fade"></div>
+    </div>
     <header>
-      <a
-        class="brand"
-        href="https://retrac.space"
-        aria-label="retrac.space home"
-        ><img
-          src="/brand/logo.png"
-          alt="retrac.space"
-          width="1920"
-          height="1080" /></a
+      <a class="brand" href="https://retrac.space"
+        >retrac<span class="dim">.space</span></a
       ><span class="header-label"
-        ><img src="/brand/account.svg" alt="" width="24" height="24" /> Your
+        ><img src="/brand/account.svg" alt="" width="22" height="22" /> Your
         account</span
       >
     </header>
@@ -40,6 +36,7 @@
         <span class="sr-only">accounts</span>
         <canvas id="title" aria-hidden="true"></canvas>
       </p>
+      <p class="tagline">one account for everything on retrac.space</p>
     </div>
     <nav
       class="mode-cards"
@@ -51,8 +48,7 @@
       <p role="status">Loading your account…</p>
     </main>
     <footer>
-      <a href="https://retrac.space">Back to retrac.space</a
-      ><span>One account across retrac.space.</span>
+      <a href="https://retrac.space">Back to retrac.space</a>
     </footer>
     <noscript
       ><p>JavaScript is needed to securely manage your account.</p></noscript

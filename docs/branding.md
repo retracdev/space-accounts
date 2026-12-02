@@ -1,8 +1,8 @@
 # Branding
 
-The site uses the supplied `retrac.space logo.png` byte-for-byte in `public/brand/logo.png`. Original workspace account artwork remains in `assets/`.
+The design follows the retrac.space homepage: a white page under the same randomly tinted shader, washed out and faded to white, with a translucent header pill, a large Space Grotesk title, and cards with a thick dark border and rounded corners.
 
-The wide logo includes transparent canvas padding. The header uses a viewport around that padding without stretching or redrawing the wordmark.
+The header shows the retrac.space wordmark as text (`retrac` plus a muted `.space`), like the homepage title. The supplied `retrac.space logo.png` is kept byte-for-byte in `public/brand/logo.png`. Original workspace account artwork remains in `assets/`.
 
 ## Accounts icon
 
@@ -11,4 +11,13 @@ The favicon and the header's "Your account" mark share one icon: a frosted-glass
 - `public/favicon.svg` and `public/brand/account.svg` are the source (64×64 viewBox, identical files).
 - `public/favicon.png` (256px) and `public/favicon.ico` (16, 32, 48px) are rendered from that SVG at each size, for browsers that don't use SVG favicons. Re-render them whenever the SVG changes.
 
-Colors follow the existing site's CSS: background #07060d and foreground #f3f0ff, with restrained lavender accents and thin borders. Secondary copy is brighter than the existing site's muted color for readability. Space Grotesk loads from Google Fonts at 400, 600, and 700, with system sans-serif only as a loading fallback.
+## Colors and type
+
+Colors follow the retrac.space homepage CSS:
+
+- Background #ffffff, text #141218, muted text #5f5a6b, lines rgba(20, 18, 24, 0.12).
+- Panels and dialogs have a 3px #141218 border and a 16px radius. Primary buttons are #141218 with white text.
+- The Sign In and Create Account tiles use the project-grid style, with a blue (#4b93ea) and a purple (#8b6fe0) accent border.
+- Eyebrow labels use #6b4fd8. Errors use #c22f45 and success uses #1f8a4c.
+
+Inter (400, 500, 600) is used for all copy. Space Grotesk (700) is used for the title and wordmark. Both load from Google Fonts, with system sans-serif as the fallback.

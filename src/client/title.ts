@@ -3,7 +3,7 @@
 import { motion } from "./motion";
 
 const TEXT = "accounts";
-const COLOR = "#f3f0ff";
+const COLOR = "#141218";
 const STEPS = [56, 40, 28, 20, 14, 10, 7, 5, 3, 2, 1]; // pixel sizes, coarse -> sharp
 const STEP_MS = 95;
 

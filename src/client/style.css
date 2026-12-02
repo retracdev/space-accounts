@@ -124,18 +124,16 @@ header {
   font-size: 14px;
 }
 .brand {
-  font-family: "Space Grotesk", system-ui, sans-serif;
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
   text-decoration: none;
   transition: background 0.15s;
 }
 .brand:hover {
   background: #fff;
 }
-.brand .dim {
-  color: var(--muted);
+.brand img {
+  display: block;
+  width: 110px;
+  height: auto;
 }
 .header-label {
   color: var(--muted);

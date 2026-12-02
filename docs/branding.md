@@ -2,7 +2,7 @@
 
 The design follows the retrac.space homepage: a white page under the same randomly tinted shader, washed out and faded to white, with a translucent header pill, a large Space Grotesk title, and cards with a thick dark border and rounded corners.
 
-The header shows the retrac.space wordmark as text (`retrac` plus a muted `.space`), like the homepage title. The supplied `retrac.space logo.png` is kept byte-for-byte in `public/brand/logo.png`. Original workspace account artwork remains in `assets/`.
+The header shows `public/brand/logo-light.png`, a cropped copy of the supplied logo recolored for light backgrounds (`retrac` in #141218, `.space` in #5f5a6b). The supplied `retrac.space logo.png` is kept byte-for-byte in `public/brand/logo.png`. Original workspace account artwork remains in `assets/`.
 
 ## Accounts icon
 
@@ -20,4 +20,4 @@ Colors follow the retrac.space homepage CSS:
 - The Sign In and Create Account tiles use the project-grid style, with a blue (#4b93ea) and a purple (#8b6fe0) accent border.
 - Eyebrow labels use #6b4fd8. Errors use #c22f45 and success uses #1f8a4c.
 
-Inter (400, 500, 600) is used for all copy. Space Grotesk (700) is used for the title and wordmark. Both load from Google Fonts, with system sans-serif as the fallback.
+Inter (400, 500, 600) is used for all copy. Space Grotesk (700) is used for the title and avatar initial. Both load from Google Fonts, with system sans-serif as the fallback.

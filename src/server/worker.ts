@@ -1,17 +1,6 @@
 
 import { createAuth, authOrigin, type Env } from "./auth";
-import { gameOrigins, internalGames } from "./games";
-
-const websiteOrigins = [
-  "https://retrac.space",
-  "https://basketbros.retrac.space",
-  "https://basketsmash.retrac.space",
-  "https://soundboard.retrac.space",
-  "https://glowstudio.retrac.space",
-  "https://toptext.retrac.space",
-  "https://tugofwar.retrac.space",
-  "https://reaction.retrac.space",
-];
+import { isRetracOrigin, internalGames } from "./games";
 
 const headers = {
   "Content-Security-Policy":
@@ -32,8 +21,8 @@ export default {
 
       const websiteSession =
         url.pathname === "/api/auth/get-session" &&
-        requestOrigin !== null &&
-        websiteOrigins.includes(requestOrigin);
+        requestOrigin !== origin &&
+        isRetracOrigin(requestOrigin);
 
       if (url.origin !== origin)
         return new Response("Not found", {
@@ -49,7 +38,7 @@ export default {
         if (
           (caller &&
             caller !== origin &&
-            !gameOrigins(env).includes(caller)) ||
+            !isRetracOrigin(caller)) ||
           request.headers.get("sec-fetch-site") === "cross-site"
         ) {
           response = new Response(null, { status: 403 });
@@ -64,8 +53,7 @@ export default {
 
           response = new Response(null, {
             status:
-              caller &&
-              gameOrigins(env).includes(caller) &&
+              isRetracOrigin(caller) &&
               request.headers.get("access-control-request-method") === "GET" &&
               requested.every((h) => h === "content-type")
                 ? 204
@@ -251,8 +239,7 @@ function tokenCors(
   try {
     if (
       new URL(request.url).origin !== authOrigin(env) ||
-      !caller ||
-      !gameOrigins(env).includes(caller)
+      !isRetracOrigin(caller)
     ) {
       return;
     }

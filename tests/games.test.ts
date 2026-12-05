@@ -36,8 +36,8 @@ beforeAll(async () => {
     compatibilityDate: "2026-07-01", compatibilityFlags: ["nodejs_compat"], d1Databases: ["DB"],
     bindings: { BETTER_AUTH_URL: origin, BETTER_AUTH_SECRET: secret, ACCOUNTS_API_KEY: serviceKey,
       GAME_JWT_PRIVATE_KEY: JSON.stringify(await exportJWK(privateKey)),
-      // Deliberately untidy, with one invalid entry: it must not take down every game.
-      GAME_AUTH_ORIGINS: "https://chess.retrac.space,\nhttps://toptext.retrac.space/, http://bad.retrac.space, " },
+      // A leftover value from the old allowlist must be ignored, not break anything.
+      GAME_AUTH_ORIGINS: "http://bad.retrac.space, not a url" },
     serviceBindings: { ASSETS: () => new Response("assets") } });
   const db = await mf.getD1Database("DB");
   for (const file of readdirSync("migrations").filter((f) => f.endsWith(".sql")))
@@ -64,20 +64,25 @@ it("issues minimal five-minute tokens only for real sessions, with narrowly scop
   expect((await auth("token", undefined, "https://evil.test")).status).toBe(403);
   const guest = await mf.dispatchFetch(origin + "/api/auth/token");
   expect(guest.status).toBe(401);
-  const greeting = await auth("get-session", undefined, "https://retrac.space");
-  expect(greeting.headers.get("set-auth-jwt")).toBeNull();
-  expect(await greeting.json()).toEqual({
-    user: { username: "game_player" },
-    actionRequired: { required: false, reason: null, url: null },
-  });
+  for (const site of ["https://retrac.space", "https://unlisted-site.retrac.space"]) {
+    const greeting = await auth("get-session", undefined, site);
+    expect(greeting.headers.get("access-control-allow-origin")).toBe(site);
+    expect(greeting.headers.get("set-auth-jwt")).toBeNull();
+    expect(await greeting.json()).toEqual({
+      user: { username: "game_player" },
+      actionRequired: { required: false, reason: null, url: null },
+    });
+  }
+  const outsider = await auth("get-session", undefined, "https://retrac.space.evil.test");
+  expect(outsider.headers.get("access-control-allow-origin")).toBeNull();
 });
 
-it("keeps game token CORS working when GAME_AUTH_ORIGINS has an invalid entry (no 503)", async () => {
+it("allows token CORS for any HTTPS retrac.space site and nothing else", async () => {
   const preflight = (caller: string) => mf.dispatchFetch(origin + "/api/auth/token", {
     method: "OPTIONS",
     headers: { Origin: caller, "Access-Control-Request-Method": "GET", "Access-Control-Request-Headers": "content-type" },
   });
-  for (const game of ["https://chess.retrac.space", "https://toptext.retrac.space"]) {
+  for (const game of ["https://chess.retrac.space", "https://brand-new-game.retrac.space", "https://retrac.space"]) {
     const allowed = await preflight(game);
     expect(allowed.status).toBe(204);
     expect(allowed.headers.get("access-control-allow-origin")).toBe(game);
@@ -86,7 +91,7 @@ it("keeps game token CORS working when GAME_AUTH_ORIGINS has an invalid entry (n
     expect(issued.status).toBe(200);
     expect(issued.headers.get("access-control-allow-origin")).toBe(game);
   }
-  for (const caller of ["http://bad.retrac.space", "https://soundboard.retrac.space", "https://evil.test"]) {
+  for (const caller of ["http://bad.retrac.space", "https://retrac.space.evil.test", "https://evil.test"]) {
     for (const response of [await preflight(caller), await auth("token", undefined, caller)]) {
       expect(response.status).toBe(403);
       expect(response.headers.get("access-control-allow-origin")).toBeNull();

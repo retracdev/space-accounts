@@ -36,7 +36,6 @@ export interface Env {
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   ACCOUNTS_API_KEY?: string;
-  GAME_AUTH_ORIGINS?: string;
   GAME_JWT_PRIVATE_KEY?: string;
 }
 export function authOrigin(env: Env): string {

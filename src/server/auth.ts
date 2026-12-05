@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth/minimal";
+import type { BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { username, jwt } from "better-auth/plugins";
 import {
@@ -67,7 +68,7 @@ export function createAuth(env: Env) {
     baseURL: origin,
     secret: env.BETTER_AUTH_SECRET,
     logger: { disabled: true },
-    database: (options) => {
+    database: (options: BetterAuthOptions) => {
       const adapter = database(options);
       const create: typeof adapter.create = async (input) => {
         if (input.model !== "user" || !generated.has(String(input.data.username)))
@@ -145,7 +146,7 @@ export function createAuth(env: Env) {
         create: {
           before: async (user, ctx) => {
             if (googleCallback(ctx) && googleBlocked(user.email)) throw blockedGoogleDomain();
-            const requested = user.username;
+            const requested = typeof user.username === "string" ? user.username : undefined;
             if (requested && !validUsername(requested))
               throw new APIError("BAD_REQUEST", { message: "Choose a valid username." });
             const profane = requested

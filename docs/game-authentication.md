@@ -28,19 +28,14 @@ with private input. Do not change existing production secrets as part of this PR
 Account environment variables/bindings:
 
 - `BETTER_AUTH_URL=https://accounts.retrac.space` (local account UI: `http://localhost:8788`).
-- `GAME_AUTH_ORIGINS`: optional comma-separated, reviewed exact HTTPS game origins
-  under `retrac.space`, without paths or wildcards. Empty by default. Whitespace/newlines
-  between entries and a single trailing slash are tolerated. Any other invalid entry is
-  never trusted: it is ignored with a `console.warn` (see `wrangler pages deployment tail`)
-  so it cannot break token access for the other games. This list is separate from the
-  `websiteOrigins` list in `worker.ts`, which only covers `get-session` username reads;
-  a site that calls `/api/auth/token` must be listed here. Env changes apply only to new
-  deployments.
-  Candidate origins in space-api main are `https://chess.retrac.space`,
-  `https://pong.retrac.space`, `https://2048.retrac.space`. Enable only after verifying
-  ownership and security. This grants only credentialed GET `/api/auth/token` CORS,
-  not account mutations or general session reads. The token GET is checked explicitly
-  by the Worker; Better Auth's mutation trustedOrigins remain account-only.
+- No game origin allowlist is configured. Every HTTPS origin on `retrac.space` or any
+  `*.retrac.space` subdomain (exact origin, no port or path) may call credentialed GET
+  `/api/auth/token` and read the restricted `get-session` greeting. Anything else is
+  refused. The old `GAME_AUTH_ORIGINS` variable is no longer read; if it is still set in
+  Cloudflare it is simply ignored and can be deleted at any time. Because any site on the
+  domain can request a game token for a signed-in visitor, only deploy trusted code there.
+  Account mutations stay restricted to `https://accounts.retrac.space` via Better Auth
+  `trustedOrigins`.
 - Existing `DB` D1 and `ASSETS` Pages bindings remain unchanged.
 
 Space-api needs Cloudflare secret `ACCOUNTS_API_KEY` with that same bridge key;

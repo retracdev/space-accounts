@@ -10,33 +10,15 @@ const audience = "https://api.retrac.space";
 const identity = { id: user.id, username: user.username };
 const fail = (status: number) => Response.json({ message: "Game authentication request failed." }, { status });
 
-const reportedOrigins = new Set<string>();
-
-// No game is trusted by default. Configure only reviewed, exact HTTPS origins,
-// separated by commas and/or whitespace. An invalid entry is never trusted, but it
-// must not stop every other game from authenticating (which used to return 503).
-export function gameOrigins(env: Env): string[] {
-  const origins: string[] = [];
-  for (const value of (env.GAME_AUTH_ORIGINS ?? "").split(/[\s,]+/)) {
-    if (!value) continue;
-    const origin = gameOrigin(value);
-    if (origin) origins.push(origin);
-    else if (!reportedOrigins.has(value)) {
-      reportedOrigins.add(value);
-      console.warn("Ignoring invalid GAME_AUTH_ORIGINS entry:", JSON.stringify(value));
-    }
-  }
-  return origins;
-}
-
-function gameOrigin(value: string): string | null {
+// Every HTTPS site on retrac.space or a subdomain of it is ours, so it is trusted.
+// Only an exact origin, as browsers send it in the Origin header, is accepted:
+// no other scheme, port, path, credentials or look-alike domains.
+export function isRetracOrigin(value: string | null): value is string {
+  if (!value) return false;
   let url: URL;
-  try { url = new URL(value); } catch { return null; }
-  // Only a bare origin; a single trailing slash still names the same origin.
-  if (value !== url.origin && value !== url.origin + "/") return null;
-  if (url.protocol !== "https:" || url.hostname === "retrac.space" ||
-      !url.hostname.endsWith(".retrac.space")) return null;
-  return url.origin;
+  try { url = new URL(value); } catch { return false; }
+  return url.protocol === "https:" && url.port === "" && value === url.origin &&
+    (url.hostname === "retrac.space" || url.hostname.endsWith(".retrac.space"));
 }
 
 async function body(request: Request): Promise<Record<string, unknown> | null> {

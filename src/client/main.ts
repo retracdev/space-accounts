@@ -736,7 +736,7 @@ function renderSettings(user: User) {
     link.dataset.nav = "";
     link.className = "button secondary wide";
     link.textContent = "Resolve account issue";
-    root.querySelector(".profile")?.after(link);
+    root.querySelector(".profile")?.insertAdjacentElement("afterend", link);
   }
   bindSignout();
   usernameAvailability();
